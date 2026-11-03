@@ -1,0 +1,22 @@
+# bytecode / caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# virtualenv
+.venv/
+venv/
+
+# build artifacts
+build/
+dist/
+*.zip
+*.log
+
+# local scratch
+scratch/
+*.local.py
+
+# OS
+.DS_Store
+Thumbs.db
