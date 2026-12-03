@@ -28,7 +28,7 @@ from contextlib import contextmanager, redirect_stdout
 bl_info = {
     "name": "Blender Control Bridge",
     "author": "ray",
-    "version": (1, 0, 0),
+    "version": (1, 1, 0),
     "blender": (4, 0, 0),
     "location": "3D视图 > 侧边栏 > BlenderCtl",
     "description": "AI agent 的结构化 Blender 控制通道（NDJSON / TCP 9877）",
@@ -139,6 +139,38 @@ def _override(area_type=None, index=0):
         kw["region"] = region
     with bpy.context.temp_override(**kw):
         yield
+
+
+def _region_of(area, rtype):
+    """从 area 里按类型取 region（UI 就是 N 面板那一条）。"""
+    for reg in area.regions:
+        if reg.type == rtype:
+            return reg
+    return None
+
+
+def _panel_categories(area_type="VIEW_3D"):
+    """枚举某编辑器 N 面板里有哪些分类（tab）。
+
+    bl_category 有时带尾随空格（插件拿它控制排序），这里原样保留、不 strip，
+    调用方拿它做精确比较，写回去的也必须是这里的原名。
+    """
+    cats = {}
+    for name in dir(bpy.types):
+        cls = getattr(bpy.types, name, None)
+        try:
+            if not (isinstance(cls, type) and issubclass(cls, bpy.types.Panel)):
+                continue
+        except TypeError:
+            continue
+        if getattr(cls, "bl_space_type", None) != area_type:
+            continue
+        if getattr(cls, "bl_region_type", None) != "UI":
+            continue
+        cat = getattr(cls, "bl_category", None)
+        if cat:
+            cats[cat] = cats.get(cat, 0) + 1
+    return sorted(cats, key=lambda c: c.lower())
 
 
 def _undo_push(label):
@@ -396,6 +428,7 @@ class Bridge:
             "op": self.cmd_op,
             "undo": self.cmd_undo,
             "select": self.cmd_select,
+            "npanel": self.cmd_npanel,
             "material": self.cmd_material,
             "shot": self.cmd_shot,
             "preview": self.cmd_preview,
@@ -806,6 +839,73 @@ class Bridge:
         return {"selected": [o.name for o in objs if o.select_get()],
                 "active": vl.objects.active.name if vl.objects.active else None,
                 "mode": bpy.context.mode}
+
+    def cmd_npanel(self, p):
+        """打开侧边栏并切到指定分类（tab）。
+
+        两个坑：
+        1) 从定时器里执行，bpy.context.area / space_data 都是 None，所以全部走
+           area 对象本身，不用 context。
+        2) 侧边栏从"收起"变"打开"的那一拍，N 面板还没布局过，region 的
+           active_panel_category 只有一个 UNSUPPORTED 且属性是只读的，直接赋值
+           会抛 "is read-only"。必须先 wm.redraw_timer 强制布局一次。
+        """
+        area_type = p.get("area_type", "VIEW_3D")
+        win, scr, area, _ = _find_area(area_type, int(p.get("area_index", 0)))
+        if not area:
+            avail = [a.type for a in bpy.context.screen.areas] if bpy.context.screen else []
+            raise ValueError(f"找不到 {area_type} 区域（当前可见: {avail}）")
+        space = area.spaces.active
+        # 侧边栏开关：默认打开；显式 show=False 时收起
+        show = p.get("show", True)
+        was_open = None
+        if hasattr(space, "show_region_ui"):
+            was_open = bool(space.show_region_ui)
+            if show and not was_open:
+                space.show_region_ui = True
+            elif show is False and was_open:
+                space.show_region_ui = False
+        ui = _region_of(area, "UI")
+        # 强制重绘一次：让 N 面板把分类建出来，否则下面那句赋值是只读的
+        kw = {"window": win, "screen": scr, "area": area}
+        if ui is not None:
+            kw["region"] = ui
+        with contextlib.suppress(Exception):
+            with bpy.context.temp_override(**kw):
+                bpy.ops.wm.redraw_timer(type="DRAW_WIN_SWAP", iterations=1)
+        ui = ui or _region_of(area, "UI")
+        if ui is None:
+            raise ValueError(f"{area_type} 没有 UI（N 面板）区域，切不了分类")
+        cats = _panel_categories(area_type)
+        before = ui.active_panel_category
+        want = p.get("category")
+        if not want:
+            return {"area_type": area_type, "opened": was_open,
+                    "category": before, "categories": cats}
+        # 精确匹配优先；失败再做大小写/空格容错，最终写回的是真实分类名
+        hit = want if want in cats else None
+        if hit is None:
+            low = str(want).strip().lower()
+            hit = next((c for c in cats if c.strip().lower() == low), None)
+        if hit is None:
+            raise ValueError(f"{area_type} 没有 {want!r} 这个分类；可用: {cats}")
+        try:
+            ui.active_panel_category = hit
+        except AttributeError as e:
+            raise ValueError(
+                f"{area_type} 的 N 面板还没布局出来（{e}）。"
+                f"先对该区域截一次图、或等一帧让界面重绘后再调用。") from e
+        after = ui.active_panel_category
+        if p.get("redraw", True):
+            with contextlib.suppress(Exception):
+                area.tag_redraw()
+        out = {"area_type": area_type, "opened": was_open,
+               "visible": bool(getattr(space, "show_region_ui", True)),
+               "before": before, "category": after,
+               "applied": after == hit, "categories": cats}
+        if not out["applied"]:
+            out["note"] = "Blender 没接受这个分类：该 tab 的 panel 可能没注册到当前编辑器"
+        return out
 
     # ---------------- 材质
 

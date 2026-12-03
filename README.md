@@ -6,8 +6,8 @@
 MCP server + Blender addon。让 agent 能真正"看清状态、安全动手、精确指定改哪一台 Blender"，
 而不是把 Python 代码丢进 Blender 里靠 `print` 猜结果。
 
-- **17 个工具**：上下文快照、对象总表、对象详情、结构化执行、operator 安全调用、
-  undo、选择、材质、截屏、预览渲染、正式渲染、批量改名、场景体检、批量执行
+- **18 个工具**：上下文快照、对象总表、对象详情、结构化执行、operator 安全调用、
+  undo、选择、侧边栏定位、材质、截屏、预览渲染、正式渲染、批量改名、场景体检、批量执行
 - **多实例**：每实例一个端口（9877+）；多开时**从不猜**，未指定目标直接报错并列候选
 - **可诊断**：执行出错返回行号 + 源码行 + traceback；每个响应带 `pid / file / scene` 身份
 - **防重复**：`idem_key` 幂等键，超时重试重放结果而不是重跑（避免模型导入两遍）
@@ -75,17 +75,18 @@ blenderctl 针对这三点重写：结构化返回值、错误定位到行、端
 
 ### 2. 装服务端
 
+解压后的目录就是服务端（不需要 clone）。建议用独立 venv：
+
 ```powershell
-git clone https://github.com/raracannot/blenderctl.git
-cd blenderctl
+cd <解压目录>\blenderctl-mcp-1.1.0
 uv venv --python 3.11 .venv
-uv pip install --python .venv/Scripts/python.exe "mcp==1.27.2"
+uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 ```
 
-> 版本务必锁 `mcp==1.27.2`：`mcp` 2.x 把 `fastmcp` 移到了 `mcp.server.mcpserver`，
-> 本项目的导入路径是按 1.x 写的。
+> 版本务必锁 `mcp==1.27.2`（`requirements.txt` 已锁）：`mcp` 2.x 把 `fastmcp` 移到了
+> `mcp.server.mcpserver`，本项目的导入路径是按 1.x 写的。
 
-不用 `uv` 的话：`python -m venv .venv; .venv/Scripts/pip install "mcp==1.27.2"`。
+不用 `uv` 的话：`python -m venv .venv; .venv\Scripts\pip install -r requirements.txt`。
 
 ### 3. 注册到 MCP 客户端
 
@@ -182,6 +183,7 @@ uv pip install --python .venv/Scripts/python.exe "mcp==1.27.2"
 | `preview` | `percentage`, `samples`, `engine` | 低采样快速出图，用完还原设置 |
 | `render` | `percentage`, `samples`, `filepath` | 正式渲染 |
 | `rename` | `pattern`, `replacement`, `scope`, `dry_run` | 正则批量改名 |
+| `npanel` | `category`, `area_type`, `area_index`, `show` | 把侧边栏切到指定 tab（Item/Tool/View…），留空只查询 |
 | `check` | `deep`, `limit` | 场景体检 |
 | `batch` | `commands_json`, `stop_on_error` | 一次往返多条命令，可跨实例 |
 

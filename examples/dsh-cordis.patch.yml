@@ -1,0 +1,16 @@
+# DSH：把这段合并进 ~/.dsh/profiles/<profile>/cordis.patch.yml
+# 然后把两处路径换成你的解压位置（必须是绝对路径），重启 DSH。
+- insert:
+    - id: blender-ctl-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: blenderctl
+        transport: stdio
+        command: 'E:\path\to\blenderctl-mcp-1.1.0\.venv\Scripts\python.exe'
+        args:
+          - 'E:\path\to\blenderctl-mcp-1.1.0\server.py'
+        env:
+          BLENDERCTL_PORTS: '9877-9886'
+          PYTHONWARNINGS: 'ignore'
+        failOnStartupError: false
+        toolCallTimeoutMs: 900000

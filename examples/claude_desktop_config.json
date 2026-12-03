@@ -1,0 +1,13 @@
+{
+  "_comment": "合并进 %APPDATA%\\Claude\\claude_desktop_config.json 的 mcpServers 里，路径换成本机绝对路径",
+  "mcpServers": {
+    "blenderctl": {
+      "command": "E:\\path\\to\\blenderctl-mcp-1.1.0\\.venv\\Scripts\\python.exe",
+      "args": ["E:\\path\\to\\blenderctl-mcp-1.1.0\\server.py"],
+      "env": {
+        "BLENDERCTL_PORTS": "9877-9886",
+        "PYTHONWARNINGS": "ignore"
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+# blenderctl MCP server 依赖
+#
+# 只锁 mcp：它会带出 pydantic / anyio / httpx 等。
+# mcp 2.x 把 fastmcp 移到了 mcp.server.mcpserver，server.py 的导入路径是按 1.x 写的，
+# 所以这里必须钉在 1.27.x —— 不要随手 pip install -U mcp。
+mcp==1.27.2

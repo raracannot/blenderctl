@@ -526,6 +526,30 @@ def select(names: str, active: str = "", mode: str = "REPLACE",
 
 
 @mcp.tool()
+def npanel(category: str = "", area_type: str = "VIEW_3D", area_index: int = 0,
+           show: bool = True, target: str = "") -> str:
+    """把侧边栏（N 面板）切到指定分类（tab），需要时顺手把它打开。
+
+    category: 分类名。3D 视图内置的是 Item / Tool / View / Animation，插件还会
+              注册自己的（比如 BlenderCtl）；留空 = 只查询当前分类和可用列表，不动界面。
+    area_type: 哪个编辑器，VIEW_3D / NODE_EDITOR / IMAGE_EDITOR / DOPESHEET_EDITOR …
+    show: 默认 True 顺便打开侧边栏；False 则收起。
+    什么时候用：刚改完东西，要让用户一眼看见"改在哪"——加完修改器切 Item、
+    调完渲染参数切 View、改完节点切 Node。也可以先不带 category 问一下有哪些分类。
+    """
+    params = {"category": category or None, "area_type": area_type,
+              "area_index": area_index, "show": show}
+    inst, data = call("npanel", params, target=target, timeout=30)
+    cat = data.get("category")
+    bits = [f"[{inst.port}] N面板: {cat}"]
+    if data.get("applied"):
+        bits.append("已切换")
+    if data.get("visible") is False:
+        bits.append("侧边栏是收起的")
+    return _fmt(data, " · ".join(bits))
+
+
+@mcp.tool()
 def material(mode: str = "build", name: str = "AI_Material", object: str = "",
              objects: str = "", base_color: str = "", metallic: float = None,
              roughness: float = None, emission_color: str = "",
